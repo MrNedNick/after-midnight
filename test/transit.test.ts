@@ -46,3 +46,21 @@ test('motion respects dwell and interpolates along a bend',()=>{
   expect(distance(n,r,15)).toBe(0)
   expect(locate([[0,0,0],[10,0,10],[10,30,40]],distance(n,r,40))).toEqual([10,10])
 })
+
+test('all vehicle shapes stay near the platforms in the published feed',()=>{
+  let max=0
+  for (const ride of rides) {
+    for(const [id,d] of net.patterns[ride.pattern]){
+      const [,x,z]=net.stops[id]
+      const [u,v]=locate(net.shapes[ride.shape],d)
+      max=Math.max(max,Math.hypot(x-u,z-v))
+    }
+  }
+  expect(max).toBeLessThan(14)
+})
+
+test('the 30-minute experiment reports gains and losses against the same window',()=>{
+  const counts=[rides,scenario(rides,'95',false),scenario(rides,'91',true)]
+    .map(trips=>direct(net,trips,1770,3570).size)
+  expect(counts).toEqual([43,34,49])
+})

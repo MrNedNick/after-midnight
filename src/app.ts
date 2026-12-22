@@ -108,7 +108,11 @@ async function startApp(net:Network){
     folded=value
     document.body.classList.toggle('folded',value)
     el('unfold').hidden=!value
-    map.goal.cy=pose().cy
+    el('unfold').textContent=s.mode==='home'?'Show story ↑':'Show details ↑'
+    map.goal.cy=value?.46:pose().cy
+    map.goal.cx=value?.5:pose().cx
+    el('expand').setAttribute('aria-pressed',String(value))
+    if(value)root.classList.add('ready')
     if(s.mode==='late')map.goal.d=pose().d
   }
   function display(reset=true){
@@ -210,6 +214,7 @@ async function startApp(net:Network){
     if(a.stop)selectStop(a.stop)
     if(a.ride)track(net.rides[Number(a.ride)])
     switch(button.id){
+      case 'expand':fold(!folded);break
       case 'fold':fold(true);break
       case 'unfold':fold(false);break
       case 'story':go('sleep');break
@@ -226,7 +231,7 @@ async function startApp(net:Network){
       }
       case 'share':share();break
       case 'dimension':flat=!flat;map.goal.tilt=pose().tilt;map.goal.yaw=pose().yaw;updateTheme();break
-      case 'reset':center();break
+      case 'reset':center();if(folded)fold(true);break
       case 'in':map.zoom(.67);break
       case 'out':map.zoom(1.5);break
     }
@@ -273,7 +278,8 @@ async function startApp(net:Network){
   window.addEventListener('keydown',e=>{
     if(info.open||e.altKey||e.metaKey||e.ctrlKey||(e.target as HTMLElement).matches('input,select,textarea'))return
     if(e.code==='Space'&&!(e.target as HTMLElement).matches('button,a')){e.preventDefault();el('play').click()}
-    if(e.key==='Escape')go('home')
+    if(e.key==='Escape'){if(folded)fold(false);else go('home')}
+    if(e.key==='f'&&!e.repeat)fold(!folded)
     if(e.key==='+'||e.key==='=')map.zoom(.77)
     if(e.key==='-')map.zoom(1.3)
     if(e.key==='q'||e.key==='e')map.goal.yaw+=(e.key==='q'?-1:1)*.18
@@ -283,7 +289,7 @@ async function startApp(net:Network){
       map.pan(x,y,x+(e.key==='ArrowRight'?-65:e.key==='ArrowLeft'?65:0),y+(e.key==='ArrowUp'?65:e.key==='ArrowDown'?-65:0))
     }
   })
-  window.addEventListener('resize',()=>{if(!mobile())fold(false);map.resize();const {cx,cy}=pose();Object.assign(map.goal,{cx,cy})})
+  window.addEventListener('resize',()=>{map.resize();fold(folded)})
   subscribeMediaQuery(reducedQuery,()=>{reduced=layer.reduced=getMediaQueryMatch(reducedQuery);if(reduced)updatePlay(false)})
   function readout(){
     const time=clock(t)

@@ -16,6 +16,7 @@ const icons = {
   plus:'M5 12h14M12 5v14',minus:'M5 12h14',
   center:'M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   close:'m6 6 12 12M6 18 18 6',
+  expand:'M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6',
   cube:'M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5m-9 5L3 7',
 }
 ---
@@ -79,6 +80,7 @@ const icons = {
       <button id="out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button>
     </div>
     <button id="reset" title="Recenter map" aria-label="Recenter map"><svg><use href="#i-center"/></svg></button>
+    <button id="expand" title="Map only (F)" aria-label="Map only" aria-pressed="false"><svg><use href="#i-expand"/></svg></button>
   </div>
   <aside class="stats">
     <div id="counts"><i></i><span id="night-count">Loading timetable</span><span id="other"></span></div>
@@ -104,7 +106,7 @@ const icons = {
     <div class="legend"><span>Night tram</span><span>Day tram</span><span>Metro</span></div>
     <p>Orange tracks show the night network. The direct trips in chapters 3 and 4 count unique stop names, with no walking or transfers. Dawn colours are illustrative.</p>
     <h3>Move around</h3>
-    <p>Drag or use arrow keys to pan. Shift-drag or use Q and E to turn. Pinch, scroll or press + and − to zoom. Space toggles playback. Select a tram to ride along or a stop for departures.</p>
+    <p>Drag or use arrow keys to pan. Shift-drag or use Q and E to turn. Pinch, scroll or press + and − to zoom. Space toggles playback. F expands the map. Select a tram to ride along or a stop for departures.</p>
     <h3>Sources</h3>
     <p>Adapted from <a href="https://pid.cz/en/opendata/">PID / ROPID</a> (CC BY) and <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (ODbL). Heights are estimated where missing.</p>
     <a class="source" href="https://github.com/MrNedNick/after-midnight">Source code &amp; data notes ↗</a>
