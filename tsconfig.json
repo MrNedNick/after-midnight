@@ -1,0 +1,5 @@
+{
+  "extends":"astro/tsconfigs/strict",
+  "include":["src/**/*","test/**/*.ts","e2e/**/*.ts"],
+  "compilerOptions":{"types":["astro/client","node"],"noUnusedLocals":true}
+}
