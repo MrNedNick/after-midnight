@@ -1,8 +1,9 @@
 import { getStoredTheme, setTheme, applyTheme } from './lib/core/theme'
 import { getMediaQueryMatch, subscribeMediaQuery } from './lib/core/media-query'
 import { active, clock, start, end, lines, departures, type Network, type Ride } from './lib/transit'
-import { NightMap, type Layer } from './lib/map'
-import { clamp, type View } from './lib/city'
+import type { Layer } from './lib/map'
+import type { View } from './lib/city'
+import { clamp } from './lib/transit'
 import { Ambience } from './lib/audio'
 import { delays, places, modes, moments, renderPanel, results, type Mode, type State } from './lib/story'
 
@@ -25,8 +26,6 @@ async function data(file: string) {
 const cityURL = new URL(import.meta.env.BASE_URL.replace(/\/$/, '') + '/data/prague.json', location.href)
   .href
 const info = el<HTMLDialogElement>('info')
-el('about').onclick = () => info.showModal()
-info.querySelector('button')!.onclick = () => info.close()
 info.onclick = (e) => {
   if (
     e.target === info &&
@@ -35,7 +34,7 @@ info.onclick = (e) => {
     info.close()
 }
 
-async function startApp(net: Network) {
+async function startApp(net: Network, NightMap: typeof import('./lib/map').NightMap) {
   const params = new URLSearchParams(location.search)
   const mode = modes.find((m) => m === params.get('chapter')) || 'home'
   const follow = net.rides[Number(params.get('ride') ?? -1)]
@@ -619,6 +618,7 @@ async function startApp(net: Network) {
     }
     requestAnimationFrame(frame)
   }
+  document.body.dispatchEvent(new Event('timetable-ready'))
   requestAnimationFrame(frame)
   try {
     await map.load(cityURL, () => {
@@ -631,9 +631,10 @@ async function startApp(net: Network) {
   }
   root.classList.add('ready')
 }
-data('night')
-  .then(startApp)
+Promise.all([data('night'), import('./lib/map')])
+  .then(([net, { NightMap }]) => startApp(net, NightMap))
   .catch(() => {
+    document.body.dispatchEvent(new Event('timetable-ready'))
     el('night-count').textContent = 'Timetable unavailable'
     el('notice').innerHTML = '<button onclick="location.reload()">Reload timetable</button>'
   })

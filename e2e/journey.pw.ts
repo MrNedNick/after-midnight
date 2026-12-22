@@ -115,3 +115,20 @@ test('reduced motion and no WebGL keep the timetable usable', async ({ page }) =
   await page.keyboard.press('Space')
   await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Pause')
 })
+
+test('the first click is kept while the timetable loads', async ({ page }) => {
+  let resume!: () => void
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await page.route('**/data/night.json', async (route) => {
+    await gate
+    await route.continue()
+  })
+  await page.goto('./', { waitUntil: 'domcontentloaded' })
+  await page.getByText('Start the story').click()
+  await expect(page.locator('#notice')).toContainText('Opening')
+  resume()
+  await expect(page.locator('#fleet')).toContainText('Night trams', { timeout: 15000 })
+  await expect(page.locator('#notice')).toBeEmpty()
+})

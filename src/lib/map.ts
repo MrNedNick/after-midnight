@@ -1,6 +1,15 @@
 import { tram } from './tram'
-import { Lens, atlas, buildCity, clamp, prepareCity, type View } from './city'
-import { locate, distance, active, type Ride, type Network, type Point, type Journey } from './transit'
+import { Lens, atlas, buildCity, prepareCity, type View } from './city'
+import {
+  clamp,
+  locate,
+  distance,
+  active,
+  type Ride,
+  type Network,
+  type Point,
+  type Journey,
+} from './transit'
 
 type Hit = { x: number; y: number; ride?: Ride; name?: string }
 type Mark = { id: string; color: string }

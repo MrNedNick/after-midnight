@@ -1,3 +1,4 @@
+export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(x, b))
 export type Point = [number, number]
 export type Shape = [number, number, number][]
 export type Ride = {

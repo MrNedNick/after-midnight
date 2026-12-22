@@ -38,7 +38,6 @@ const icons = {
   <link rel="canonical" href="https://mrnednick.github.io/after-midnight/"/>
   <link rel="preload" href={headingFont} as="font" type="font/woff2" crossorigin="anonymous" fetchpriority="high"/>
   <link rel="preload" href={bodyFont} as="font" type="font/woff2" crossorigin="anonymous"/>
-  <link rel="preload" href={base+'/data/night.json'} as="fetch" crossorigin="anonymous" fetchpriority="low"/>
   <script is:inline>try{if(localStorage.getItem('prague-light')==='light')document.documentElement.className='light'}catch{}</script>
 </head>
 <body data-mode="home">
@@ -112,6 +111,33 @@ const icons = {
     <a class="source" href="https://github.com/MrNedNick/after-midnight">Source code &amp; data notes ↗</a>
   </dialog>
   <noscript>Enable JavaScript to play the timetable.</noscript>
+  <script is:inline>
+    // Keep the first action on a slow connection, before the timetable is ready.
+    (() => {
+      const body = document.body
+      const notice = document.getElementById('notice')
+      const dialog = document.getElementById('info')
+      document.getElementById('about').onclick = () => dialog.showModal()
+      dialog.querySelector('button').onclick = () => dialog.close()
+      let pending = null
+      function remember(event) {
+        const action = event.target.closest('button, #time')
+        if (!action || action.id === 'about' || dialog.contains(action) || notice.contains(action)) return
+        if (action.id === 'time' && event.type === 'click') return
+        pending = action
+        notice.textContent = 'Opening the timetable…'
+      }
+      body.addEventListener('click', remember)
+      body.addEventListener('input', remember)
+      body.addEventListener('timetable-ready', () => {
+        body.removeEventListener('click', remember)
+        body.removeEventListener('input', remember)
+        notice.textContent = ''
+        if (pending?.id === 'time') pending.dispatchEvent(new Event('input'))
+        else pending?.click()
+      }, {once: true})
+    })()
+  </script>
   <script>import '../app'</script>
 </body>
 </html>

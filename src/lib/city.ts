@@ -22,7 +22,6 @@ export type City = {
 }
 
 export type View = { x: number; z: number; d: number; yaw: number; tilt: number; cx: number; cy: number }
-export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(x, b))
 
 // The same perspective transform drives the geometry, route lights and hit targets.
 export class Lens {
