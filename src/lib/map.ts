@@ -1,5 +1,5 @@
 import { tram } from './tram'
-import { Lens, atlas, buildCity, clamp, type City, type View } from './city'
+import { Lens, atlas, buildCity, clamp, prepareCity, type View } from './city'
 import { locate, distance, active, type Ride, type Network, type Point, type Journey } from './transit'
 
 type Hit = {x:number,y:number,ride?:Ride,name?:string}
@@ -51,11 +51,11 @@ export class NightMap {
     this.stops.set(hub,[6,2])
     this.resize()
   }
-  load(data:City,onFallback:()=>void){
+  async load(url:string,onFallback:()=>void){
     const el=document.querySelector<HTMLCanvasElement>('#city')!
-    const fallback=()=>{
+    const fallback=async()=>{
       this.renderCity=null
-      this.fallback=atlas(data)
+      this.fallback=atlas(await (await fetch(url)).json())
       this.view.tilt=this.goal.tilt=0
       el.hidden=true
       this.dirty=true
@@ -63,8 +63,8 @@ export class NightMap {
     }
     if(!el.getContext('webgl2',{antialias:true,powerPreference:'high-performance'}))return fallback()
     el.addEventListener('webglcontextlost',fallback,{once:true})
-    try {this.renderCity=buildCity(el,data,this.lens)}
-    catch {fallback()}
+    try {this.renderCity=buildCity(el,await prepareCity(url),this.lens)}
+    catch {await fallback()}
     this.dirty=true
   }
   resize(){

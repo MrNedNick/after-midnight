@@ -222,3 +222,6 @@ body[data-mode=explore] .veil{background:linear-gradient(180deg,rgba(var(--rgb),
   #panel p{font-size:13px}
   #panel .choices button{padding:5px}
 }
+#poster,#poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#poster{z-index:1;transition:opacity .32s ease}
+.ready #poster,.light #poster{opacity:0}

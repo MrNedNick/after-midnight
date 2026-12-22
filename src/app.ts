@@ -22,7 +22,7 @@ async function data(file:string){
   if(!res.ok)throw Error('Unavailable '+file)
   return res.json()
 }
-const city=data('prague').catch(()=>null)
+const cityURL=new URL(import.meta.env.BASE_URL.replace(/\/$/,'')+'/data/prague.json',location.href).href
 const info=el<HTMLDialogElement>('info')
 el('about').onclick=()=>info.showModal()
 info.querySelector('button')!.onclick=()=>info.close()
@@ -60,6 +60,7 @@ async function startApp(net:Network){
   const stop=params.get('stop')
   if(mode==='explore'&&stop&&map.stops.has(stop))s.stop=stop
   const root=el('map'),panel=el('panel'),scrub=el<HTMLInputElement>('time')
+  if(params.size || light)root.classList.add('ready')
   const audio=new Ambience()
   const labels=['Lazarská','Národní divadlo','Karlovo náměstí','Václavské náměstí']
   let names:string[]=[],lastMinute=-1,previousTime=-1,dirty=true
@@ -146,6 +147,7 @@ async function startApp(net:Network){
     lastMinute=-1;dirty=true
   }
   function go(next:Mode){
+    root.classList.add('ready')
     const was=s.mode
     s.mode=next;s.line='';s.stop='';s.follow=null
     if(next==='home' && location.search) history.replaceState(null,'',location.pathname)
@@ -229,11 +231,12 @@ async function startApp(net:Network){
       case 'out':map.zoom(1.5);break
     }
   })
-  scrub.oninput=()=>{updatePlay(false);t=Number(scrub.value);if(s.follow&&!active(s.follow,t))detach();lastMinute=-1}
+  scrub.oninput=()=>{root.classList.add('ready');updatePlay(false);t=Number(scrub.value);if(s.follow&&!active(s.follow,t))detach();lastMinute=-1}
   root.addEventListener('wheel',e=>{e.preventDefault();map.zoom(Math.exp(clamp(e.deltaY,-150,150)*.0028))},{passive:false})
   const pointers=new Map<number,PointerEvent>()
   let moved=0
   root.onpointerdown=e=>{
+    root.classList.add('ready')
     root.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,e)
     moved=pointers.size===1?0:100
@@ -336,8 +339,9 @@ async function startApp(net:Network){
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
-  const geo=await city
-  if(geo)map.load(geo,()=>{flat=true;el('dimension').hidden=true;updateTheme()})
-  else notice('City unavailable. Showing routes only.')
+  try{
+    await map.load(cityURL,()=>{flat=true;el('dimension').hidden=true;updateTheme()})
+  }catch{notice('City unavailable. Showing routes only.')}
+  root.classList.add('ready')
 }
 data('night').then(startApp).catch(()=>{el('night-count').textContent='Timetable unavailable';el('notice').innerHTML='<button onclick="location.reload()">Reload timetable</button>'})

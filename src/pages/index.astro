@@ -26,6 +26,12 @@ const icons = {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
   <title>After Midnight — Prague’s night trams</title>
   <meta name="description" content="Ride through Prague from 23:30 to 05:30. Follow nine night tram lines through a 3D city and see how a single minute changes your journey."/>
+  <meta property="og:title" content="After Midnight — Prague’s night trams"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:description" content="Nine tram lines, one meeting point and the cost of missing a connection by a minute."/>
+  <meta property="og:image" content="https://mrnednick.github.io/after-midnight/preview.jpg"/>
+  <meta property="og:image:alt" content="Aerial view of Prague’s illuminated tram network along the Vltava"/>
+  <meta name="twitter:card" content="summary_large_image"/>
   <meta name="theme-color" content="#070e19"/>
   <link rel="icon" href={base+'/tram.svg'} type="image/svg+xml"/>
   <link rel="canonical" href="https://mrnednick.github.io/after-midnight/"/>
@@ -37,6 +43,10 @@ const icons = {
 <body data-mode="home">
   <svg class="defs" aria-hidden="true">{Object.entries(icons).map(([id,path])=><symbol id={'i-'+id} viewBox="0 0 24 24"><path d={path}/></symbol>)}</svg>
   <div id="map" role="region" aria-label="Prague night network. Drag to pan, shift-drag to rotate, scroll to zoom." tabindex="0">
+    <picture id="poster" aria-hidden="true">
+      <source media="(max-width:740px)" srcset={base+'/prague-small.jpg'}/>
+      <img alt="" width="1440" height="900" src={base+'/prague-wide.jpg'} fetchpriority="high"/>
+    </picture>
     <canvas id="city"></canvas><canvas id="rail"></canvas><canvas id="ink"></canvas>
   </div>
   <div class="veil"></div>
