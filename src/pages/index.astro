@@ -1,0 +1,102 @@
+---
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/barlow-condensed/latin-ext-700.css'
+import '@fontsource-variable/manrope'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '../style.css'
+import {clock, start} from '../lib/transit'
+const base = import.meta.env.BASE_URL.replace(/\/$/,'')
+const icons = {
+  arrow:'M4 12h16m-7-7 7 7-7 7',
+  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16.3 7.7l-2.6 6-6 2.6 2.6-6z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42',
+  moon:'M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z',
+  share:'M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm13-7a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm0 14a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM7.6 10.6l7.8-4.2m-7.8 7 7.8 4.2',
+  plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  center:'M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+  close:'m6 6 12 12M6 18 18 6',
+  cube:'M12 2 3 7v10l9 5 9-5V7L12 2Zm0 20V12l9-5m-9 5L3 7',
+}
+---
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>After Midnight — Prague’s night trams</title>
+  <meta name="description" content="Ride through Prague from 23:30 to 05:30. Follow nine night tram lines through a 3D city and see how a single minute changes your journey."/>
+  <meta name="theme-color" content="#070e19"/>
+  <link rel="icon" href={base+'/tram.svg'} type="image/svg+xml"/>
+  <link rel="canonical" href="https://mrnednick.github.io/after-midnight/"/>
+  <link rel="preload" href={base+'/data/night.json'} as="fetch" crossorigin="anonymous"/>
+  <link rel="preload" href={base+'/data/prague.json'} as="fetch" crossorigin="anonymous"/>
+  <script is:inline>try{if(localStorage.getItem('prague-light')==='light')document.documentElement.className='light'}catch{}</script>
+</head>
+<body data-mode="home">
+  <svg class="defs" aria-hidden="true">{Object.entries(icons).map(([id,path])=><symbol id={'i-'+id} viewBox="0 0 24 24"><path d={path}/></symbol>)}</svg>
+  <div id="map" role="region" aria-label="Prague night network. Drag to pan, shift-drag to rotate, scroll to zoom." tabindex="0">
+    <canvas id="city"></canvas><canvas id="rail"></canvas><canvas id="ink"></canvas>
+  </div>
+  <div class="veil"></div>
+  <header>
+    <a class="brand" href={base+'/'} data-go="home" aria-label="After Midnight home"><img src={base+'/tram.svg'} alt="" width="33" height="37"/><span>After Midnight</span></a>
+    <nav aria-label="Main"><button id="story" aria-current="page">Story</button><button id="explore" data-go="explore">Explore</button><button id="about">About</button></nav>
+    <div class="tools">
+      <button id="audio" aria-label="Sound" aria-pressed="false" title="Toggle ambient sound"><span class="wave">{[7,14,20,11,16,6].map((h,i)=><i style={'height:'+h+'px;animation-delay:-'+i*.27+'s'}></i>)}</span><span id="sound">Sound off</span></button>
+      <button class="round" id="theme" title="Switch colour theme" aria-label="Switch colour theme"><svg><use href="#i-sun"/></svg></button>
+      <button class="round" id="share" title="Copy a link to this moment" aria-label="Copy a link to this moment"><svg><use href="#i-share"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section id="home">
+      <div class="kicker"><i></i> Prague <b>/</b> 22–23 Dec 2026</div>
+      <h1>After<br/>Midnight<span>.</span></h1>
+      <p>Follow Prague’s nine night tram lines through the hours between the last metro and the first light.</p>
+      <div class="actions">
+        <button class="primary" data-go="sleep">Start the story <svg><use href="#i-arrow"/></svg></button>
+        <button class="quiet" data-go="explore"><svg><use href="#i-compass"/></svg>Explore map</button>
+      </div>
+    </section>
+    <section id="panel" hidden aria-label="Journey details"></section>
+  </main>
+  <div id="controls" role="group" aria-label="Map controls">
+    <button id="dimension" title="Switch map dimension"><svg><use href="#i-cube"/></svg><span>2D</span></button>
+    <div class="pair">
+      <button id="in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button>
+      <button id="out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button>
+    </div>
+    <button id="reset" title="Recenter map" aria-label="Recenter map"><svg><use href="#i-center"/></svg></button>
+  </div>
+  <aside class="stats">
+    <div id="counts"><i></i><span id="night-count">Loading timetable</span><span id="other"></span></div>
+    <div class="credits"><a href="https://pid.cz/en/opendata/" target="_blank" rel="noopener">PID / ROPID</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+  </aside>
+  <footer>
+    <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path id="play-path" d="M6 3.5L21 12 6 20.5Z"/></svg></button>
+    <time id="clock">01:17:36</time>
+    <div class="timeline">
+      <div class="ticks" aria-hidden="true">{Array.from({length:121},(_,i)=><i class={i%10===0?'big':i%5===0?'mid':''}></i>)}</div>
+      <div class="track"><span></span></div>
+      <input id="time" type="range" min="-1800" max="19800" value="4656" aria-label="Prague local time"/>
+      <div class="times" aria-hidden="true">{Array.from({length:13},(_,i)=><span style={'left:'+i/12*100+'%'}>{clock(start+i*1800,true)}</span>)}</div>
+    </div>
+    <button id="speed" title="Cycle playback speed" aria-label="Cycle playback speed">15×</button>
+  </footer>
+  <div id="notice" role="status"></div>
+  <dialog id="info" aria-labelledby="info-title">
+    <button class="round close" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button>
+    <div class="kicker"><i></i> Behind the map</div>
+    <h2 id="info-title">One night in Prague</h2>
+    <p>From 23:30 on 22 December to 05:30 on 23 December 2026, local time. Each light follows a scheduled trip. Between stops its position is estimated along the published track. This is a replay, with no live delays.</p>
+    <div class="legend"><span>Night tram</span><span>Day tram</span><span>Metro</span></div>
+    <p>Orange tracks show the night network. The direct trips in chapters 3 and 4 count unique stop names, with no walking or transfers. Dawn colours are illustrative.</p>
+    <h3>Move around</h3>
+    <p>Drag or use arrow keys to pan. Shift-drag or use Q and E to turn. Pinch, scroll or press + and − to zoom. Space toggles playback. Select a tram to ride along or a stop for departures.</p>
+    <h3>Sources</h3>
+    <p>Adapted from <a href="https://pid.cz/en/opendata/">PID / ROPID</a> (CC BY) and <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (ODbL). Heights are estimated where missing.</p>
+    <a class="source" href="https://github.com/MrNedNick/after-midnight">Source code &amp; data notes ↗</a>
+  </dialog>
+  <noscript>Enable JavaScript to play the timetable.</noscript>
+  <script>import '../app'</script>
+</body>
+</html>
