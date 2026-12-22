@@ -1,10 +1,19 @@
 import {
-  WebGLRenderer, Scene, BufferGeometry, BufferAttribute, Mesh, Points, ShaderMaterial,
-  DoubleSide, AdditiveBlending, PerspectiveCamera, Vector3
+  WebGLRenderer,
+  Scene,
+  BufferGeometry,
+  BufferAttribute,
+  Mesh,
+  Points,
+  ShaderMaterial,
+  DoubleSide,
+  AdditiveBlending,
+  PerspectiveCamera,
+  Vector3,
 } from 'three'
 import type { Point } from './transit'
 
-export type Surface = [number[],number[]]
+export type Surface = [number[], number[]]
 export type City = {
   blocks: [number, ...Surface][]
   roads: [number, number[]][]
@@ -12,39 +21,43 @@ export type City = {
   green: Surface[]
 }
 
-export type View = {x:number, z:number, d:number, yaw:number, tilt:number, cx:number, cy:number}
-export const clamp = (x:number, a:number, b:number) => Math.max(a,Math.min(x,b))
+export type View = { x: number; z: number; d: number; yaw: number; tilt: number; cx: number; cy: number }
+export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(x, b))
 
 // The same perspective transform drives the geometry, route lights and hit targets.
 export class Lens {
-  camera = new PerspectiveCamera(40,1,6,48000)
+  camera = new PerspectiveCamera(40, 1, 6, 48000)
   w = 1
   h = 1
   eye = new Vector3()
-  frame(v:View) {
-    const {x,z,d,yaw,tilt,cx,cy}=v
-    const radius=d*Math.sin(tilt)
-    const cam=this.camera
-    cam.position.set(x+Math.sin(yaw)*radius,d*Math.cos(tilt),z+Math.cos(yaw)*radius)
-    cam.up.set(-Math.sin(yaw),0,-Math.cos(yaw))
-    cam.lookAt(x,0,z)
-    cam.setViewOffset(this.w,this.h,(.5-cx)*this.w,(.5-cy)*this.h,this.w,this.h)
+  frame(v: View) {
+    const { x, z, d, yaw, tilt, cx, cy } = v
+    const radius = d * Math.sin(tilt)
+    const cam = this.camera
+    cam.position.set(x + Math.sin(yaw) * radius, d * Math.cos(tilt), z + Math.cos(yaw) * radius)
+    cam.up.set(-Math.sin(yaw), 0, -Math.cos(yaw))
+    cam.lookAt(x, 0, z)
+    cam.setViewOffset(this.w, this.h, (0.5 - cx) * this.w, (0.5 - cy) * this.h, this.w, this.h)
     cam.updateMatrixWorld()
     this.eye.copy(cam.position)
-    this.matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+    this.matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
   }
-  matrix=this.camera.projectionMatrix.clone()
-  screen(x:number,z:number,y=3):Point {
-    const m=this.matrix.elements
-    const scale=m[3]*x+m[7]*y+m[11]*z+m[15]
-    if(scale<6) return [-50000,-50000]
-    return [this.w*.5*(1+(m[0]*x+m[4]*y+m[8]*z+m[12])/scale),
-      this.h*.5*(1-(m[1]*x+m[5]*y+m[9]*z+m[13])/scale)]
+  matrix = this.camera.projectionMatrix.clone()
+  screen(x: number, z: number, y = 3): Point {
+    const m = this.matrix.elements
+    const scale = m[3] * x + m[7] * y + m[11] * z + m[15]
+    if (scale < 6) return [-50000, -50000]
+    return [
+      this.w * 0.5 * (1 + (m[0] * x + m[4] * y + m[8] * z + m[12]) / scale),
+      this.h * 0.5 * (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / scale),
+    ]
   }
-  ground(x:number,y:number):Point {
-    const p=new Vector3(x/this.w*2-1,1-y/this.h*2,.5).unproject(this.camera).sub(this.eye)
-    const t=-this.eye.y/Math.min(-.001,p.y)
-    return [this.eye.x+p.x*t,this.eye.z+p.z*t]
+  ground(x: number, y: number): Point {
+    const p = new Vector3((x / this.w) * 2 - 1, 1 - (y / this.h) * 2, 0.5)
+      .unproject(this.camera)
+      .sub(this.eye)
+    const t = -this.eye.y / Math.min(-0.001, p.y)
+    return [this.eye.x + p.x * t, this.eye.z + p.z * t]
   }
 }
 
@@ -100,68 +113,96 @@ const fragment = `
     #endif
   }`
 
-type MeshData={pos:Float32Array,tone:Uint8Array,size:number}
-export type CityMesh={surfaces:MeshData,sparks:MeshData}
+type MeshData = { pos: Float32Array; tone: Uint8Array; size: number }
+export type CityMesh = { surfaces: MeshData; sparks: MeshData }
 
-function geometry(data:MeshData){
-    const geo=new BufferGeometry()
-    geo.setAttribute('position',new BufferAttribute(data.pos.subarray(0,data.size*3),3))
-    geo.setAttribute('tone',new BufferAttribute(data.tone.subarray(0,data.size*4),4,true))
-    return geo
+function geometry(data: MeshData) {
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new BufferAttribute(data.pos.subarray(0, data.size * 3), 3))
+  geo.setAttribute('tone', new BufferAttribute(data.tone.subarray(0, data.size * 4), 4, true))
+  return geo
 }
 
-export function prepareCity(url:string) {
-  return new Promise<CityMesh>((resolve,reject)=>{
-    const worker=new Worker(new URL('./mesh.worker.ts',import.meta.url),{type:'module'})
-    worker.onmessage=({data}:MessageEvent<CityMesh|null>)=>{
+export function prepareCity(url: string) {
+  return new Promise<CityMesh>((resolve, reject) => {
+    const worker = new Worker(new URL('./mesh.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = ({ data }: MessageEvent<CityMesh | null>) => {
       worker.terminate()
-      if(data)resolve(data)
+      if (data) resolve(data)
       else reject(Error('City geometry unavailable'))
     }
-    worker.onerror=()=>{worker.terminate();reject(Error('City loading failed'))}
+    worker.onerror = () => {
+      worker.terminate()
+      reject(Error('City loading failed'))
+    }
     worker.postMessage(url)
   })
 }
 
-export function buildCity(canvas:HTMLCanvasElement,data:CityMesh,lens:Lens) {
-  const renderer=new WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
-  const scene=new Scene()
-  const {surfaces,sparks}=data
-  const uniforms={tick:{value:0},lighting:{value:0},pixel:{value:1}}
-  const shader={vertexShader:vertex,fragmentShader:fragment,uniforms}
-  const streets=new Mesh(geometry(surfaces),new ShaderMaterial({...shader,side:DoubleSide}))
-  const lights=new Points(geometry(sparks),new ShaderMaterial({...shader,defines:{SPARK:1},transparent:true,depthWrite:false,blending:AdditiveBlending}))
-  scene.add(streets,lights)
+export function buildCity(canvas: HTMLCanvasElement, data: CityMesh, lens: Lens) {
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+  })
+  const scene = new Scene()
+  const { surfaces, sparks } = data
+  const uniforms = { tick: { value: 0 }, lighting: { value: 0 }, pixel: { value: 1 } }
+  const shader = { vertexShader: vertex, fragmentShader: fragment, uniforms }
+  const streets = new Mesh(geometry(surfaces), new ShaderMaterial({ ...shader, side: DoubleSide }))
+  const lights = new Points(
+    geometry(sparks),
+    new ShaderMaterial({
+      ...shader,
+      defines: { SPARK: 1 },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }),
+  )
+  scene.add(streets, lights)
   renderer.setClearColor(0x0c1527)
-  return (time:number,lighting:number,ratio:number)=>{
-    const {w,h,camera}=lens
-    const width=Math.round(w*ratio),height=Math.round(h*ratio)
-    if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
-    uniforms.tick.value=time
-    uniforms.lighting.value=lighting
-    uniforms.pixel.value=height*1.375
-    renderer.render(scene,camera)
+  return (time: number, lighting: number, ratio: number) => {
+    const { w, h, camera } = lens
+    const width = Math.round(w * ratio),
+      height = Math.round(h * ratio)
+    if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false)
+    uniforms.tick.value = time
+    uniforms.lighting.value = lighting
+    uniforms.pixel.value = height * 1.375
+    renderer.render(scene, camera)
   }
 }
 
 // A top-down street atlas for devices without GPU rendering.
-export function atlas(data:City) {
-  const el=document.createElement('canvas')
-  el.width=el.height=3072
-  const ctx=el.getContext('2d')!
-  ctx.translate(1536,1536)
-  ctx.scale(.24,.24)
-  ctx.fillStyle='#0c1525'
-  ctx.fillRect(-6400,-6400,12800,12800)
-  function path(p:number[]){
+export function atlas(data: City) {
+  const el = document.createElement('canvas')
+  el.width = el.height = 3072
+  const ctx = el.getContext('2d')!
+  ctx.translate(1536, 1536)
+  ctx.scale(0.24, 0.24)
+  ctx.fillStyle = '#0c1525'
+  ctx.fillRect(-6400, -6400, 12800, 12800)
+  function path(p: number[]) {
     ctx.beginPath()
-    for(let i=0;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1])
+    for (let i = 0; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1])
   }
-  ctx.fillStyle='#0c375b'
-  for(const [p] of data.water){path(p);ctx.fill()}
-  ctx.strokeStyle='#456188'
-  for(const [kind,p] of data.roads){ctx.lineWidth=kind*4;path(p);ctx.stroke()}
-  ctx.fillStyle='#253957'
-  for(const [,p] of data.blocks){path(p);ctx.fill()}
+  ctx.fillStyle = '#0c375b'
+  for (const [p] of data.water) {
+    path(p)
+    ctx.fill()
+  }
+  ctx.strokeStyle = '#456188'
+  for (const [kind, p] of data.roads) {
+    ctx.lineWidth = kind * 4
+    path(p)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#253957'
+  for (const [, p] of data.blocks) {
+    path(p)
+    ctx.fill()
+  }
   return el
 }

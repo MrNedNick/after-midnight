@@ -1,20 +1,26 @@
-import {test, expect} from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
-for(const width of [1440,360]){
-  test('play, compare, experiment and follow at '+width+'px', async ({page})=>{
-    const issues:string[]=[]
-    page.on('pageerror',e=>issues.push(e.message))
-    page.on('console',m=>{if(m.type()==='error')issues.push(m.text())})
-    page.on('response',r=>{if(r.status()>=400)issues.push(r.url()+' '+r.status())})
-    page.on('requestfailed',r=>{if(!r.failure()?.errorText.includes('ERR_ABORTED'))issues.push(r.url())})
-    await page.setViewportSize({width,height:width===360?740:900})
+for (const width of [1440, 360]) {
+  test('play, compare, experiment and follow at ' + width + 'px', async ({ page }) => {
+    const issues: string[] = []
+    page.on('pageerror', (e) => issues.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') issues.push(m.text())
+    })
+    page.on('response', (r) => {
+      if (r.status() >= 400) issues.push(r.url() + ' ' + r.status())
+    })
+    page.on('requestfailed', (r) => {
+      if (!r.failure()?.errorText.includes('ERR_ABORTED')) issues.push(r.url())
+    })
+    await page.setViewportSize({ width, height: width === 360 ? 740 : 900 })
     await page.goto('./')
-    const byId=(id:string)=>page.locator('#'+id)
-    const click=(id:string)=>byId(id).click()
-    const next=()=>page.getByRole('button',{name:'Next chapter'}).click()
-    await expect(byId('night-count')).toContainText('night trams',{timeout:15000})
-    await expect(byId('city')).toHaveAttribute('width',String(width),{timeout:15000})
-    await expect(byId('play')).toHaveAttribute('aria-label','Pause')
+    const byId = (id: string) => page.locator('#' + id)
+    const click = (id: string) => byId(id).click()
+    const next = () => page.getByRole('button', { name: 'Next chapter' }).click()
+    await expect(byId('night-count')).toContainText('night trams', { timeout: 15000 })
+    await expect(byId('city')).toHaveAttribute('width', String(width), { timeout: 15000 })
+    await expect(byId('play')).toHaveAttribute('aria-label', 'Pause')
     await click('play')
     await click('expand')
     await expect(byId('home')).toBeHidden()
@@ -24,12 +30,15 @@ for(const width of [1440,360]){
     await expect(byId('speed')).toHaveText('30×')
     await click('dimension')
     await expect(byId('dimension')).toHaveText('3D')
-    await click('in');await click('out');await click('reset');await click('dimension')
+    await click('in')
+    await click('out')
+    await click('reset')
+    await click('dimension')
     await click('about')
     await expect(byId('info')).toBeVisible()
     await page.keyboard.press('Escape')
     await click('audio')
-    await expect(byId('audio')).toHaveAttribute('aria-pressed','true')
+    await expect(byId('audio')).toHaveAttribute('aria-pressed', 'true')
     await click('audio')
     await page.getByText('Start the story').click()
     await expect(byId('fleet')).toContainText('Metro trains')
@@ -39,7 +48,7 @@ for(const width of [1440,360]){
     await expect(byId('panel')).toContainText('27 stops')
     await expect(byId('panel')).toContainText('10 stops')
     await expect(byId('panel')).toContainText('+29 min')
-    await page.getByText('+2m',{exact:true}).click()
+    await page.getByText('+2m', { exact: true }).click()
     await expect(byId('panel')).toContainText('3 stops')
     await byId('place').selectOption('Hradčanská')
     await click('theme')
@@ -52,7 +61,7 @@ for(const width of [1440,360]){
     await expect(page.locator('html')).toHaveClass('light')
     await next()
     await expect(byId('panel')).toContainText('43 → 34')
-    if(width===360){
+    if (width === 360) {
       await click('fold')
       await expect(byId('panel')).toBeHidden()
       await click('unfold')
@@ -64,7 +73,7 @@ for(const width of [1440,360]){
     await expect(byId('panel')).toContainText('43 → 48')
     await next()
     await expect(byId('fleet')).toContainText('Day trams')
-    await page.getByRole('button',{name:'Explore map'}).click()
+    await page.getByRole('button', { name: 'Explore map' }).click()
     await click('theme')
     await page.locator('[data-line="91"]').click()
     await byId('time').press('Home')
@@ -77,30 +86,32 @@ for(const width of [1440,360]){
     await expect(page).toHaveURL(/ride=/)
     await page.reload()
     await expect(byId('hint')).toContainText('Following tram')
-    await expect(byId('play')).toHaveAttribute('aria-label','Play')
+    await expect(byId('play')).toHaveAttribute('aria-label', 'Play')
     await expect(page.locator('html')).toHaveClass('dark')
-    await expect(page.locator('body')).toHaveJSProperty('scrollWidth',width)
-    await page.getByRole('link',{name:'After Midnight home'}).click()
+    await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width)
+    await page.getByRole('link', { name: 'After Midnight home' }).click()
     await expect(byId('home')).toBeVisible()
     expect(issues).toEqual([])
   })
 }
 
-test('reduced motion and no WebGL keep the timetable usable',async({page})=>{
-  await page.emulateMedia({reducedMotion:'reduce'})
-  await page.addInitScript(()=>{
-    const context=HTMLCanvasElement.prototype.getContext
-    Object.defineProperty(HTMLCanvasElement.prototype,'getContext',{value:function(type:string,...args:unknown[]){
-      return type==='webgl2'?null:Reflect.apply(context,this,[type,...args])
-    }})
+test('reduced motion and no WebGL keep the timetable usable', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    const context = HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value: function (type: string, ...args: unknown[]) {
+        return type === 'webgl2' ? null : Reflect.apply(context, this, [type, ...args])
+      },
+    })
   })
   await page.goto('./?chapter=hub&t=900')
-  await expect(page.locator('#dimension')).toBeHidden({timeout:15000})
-  await expect(page.locator('#play')).toHaveAttribute('aria-label','Play')
+  await expect(page.locator('#dimension')).toBeHidden({ timeout: 15000 })
+  await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Play')
   await expect(page.locator('#clock')).toHaveText('00:15:00')
   await expect(page.locator('#pulse')).toContainText('98·C')
   await page.locator('#map').focus()
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Space')
-  await expect(page.locator('#play')).toHaveAttribute('aria-label','Pause')
+  await expect(page.locator('#play')).toHaveAttribute('aria-label', 'Pause')
 })
