@@ -46,11 +46,15 @@ async function startApp(net:Network){
   let layer:Layer
   function pose():View{
     const small=mobile(),i=modes.indexOf(s.mode)
-    const d=[2150,3800,540,7300,9300,4600,3300][i]
+    const d=[2350,3800,540,7300,9300,4600,3300][i]
     const north=s.mode==='late'
-    return {x:north?-390:0,z:north?-1510:0,d:d*(small?(i===2?1.18:1.28):1),
-      cx:small?.50:.655,cy:small?(i===0?.285:.235):.495,
-      tilt:flat?0:[.92,.76,.61,.29,.12,.87,.68][i],yaw:flat?0:[-.43,.26,-.33,-.18,0,.68,-.38][i]}
+    if(north){
+      const offset=s.place==='Želivského'?[1920,70]:s.place==='Sparta'?[210,-1440]:[-580,-1670]
+      return {x:offset[0],z:offset[1],d:small?15300:9100,cx:small?.43:.668,cy:small?.24:.465,tilt:flat?0:.29,yaw:flat?0:-.18}
+    }
+    return {x:0,z:0,d:d*(small?(i===2?1.18:1.28):1),
+      cx:small?.50:.67,cy:small?(i===0?.285:.235):.495,
+      tilt:flat?0:[.99,.76,.61,.29,.12,.87,.68][i],yaw:flat?0:[-.57,.26,-.33,-.18,0,.68,-.38][i]}
   }
   const map=new NightMap(net,pose())
   const stop=params.get('stop')
@@ -78,7 +82,7 @@ async function startApp(net:Network){
       if(s.stop){
         const [x,z]=map.stops.get(s.stop)!
         Object.assign(map.goal,{x,z,d:1350})
-      }else if(s.follow)map.goal.d=1210
+      }else if(s.follow)Object.assign(map.goal,{d:540,tilt:flat?0:.91})
       else if(s.line)Object.assign(map.goal,{tilt:flat?0:.32,d:mobile()?14100:11200})
     }
   }
@@ -121,12 +125,13 @@ async function startApp(net:Network){
       el('search').oninput=list
       list()
     }
-    if(s.mode==='late')el<HTMLSelectElement>('place').onchange=e=>{s.place=(e.target as HTMLSelectElement).value;t=870;display(false)}
+    if(s.mode==='late')el<HTMLSelectElement>('place').onchange=e=>{s.place=(e.target as HTMLSelectElement).value;t=870;updatePlay(false);display(true)}
     lastMinute=-1;dirty=true
   }
   function go(next:Mode){
     const was=s.mode
     s.mode=next;s.line='';s.stop='';s.follow=null
+    if(next==='home' && location.search) history.replaceState(null,'',location.pathname)
     if(next!=='explore'){
       t=defaultTime()
       speed=next==='dawn'||next==='sleep'?30:next==='hub'?15:next==='late'?60:15
@@ -286,8 +291,8 @@ async function startApp(net:Network){
     Object.assign(map.goal,{x:clamp(x,-12000,12000),z:clamp(z,-11000,11000),d:clamp(d,340,23500),yaw:yaw%(Math.PI*2),tilt:flat?0:clamp(tilt,0,1.08)})
   }
   map.view={...map.goal}
-  if(!reduced && !params.size){map.view.d*=1.28;map.view.yaw-=.14}
-  let prev=performance.now()
+  if(!reduced && !params.size){map.view.d*=1.19;map.view.yaw-=.1}
+  let prev=performance.now(),lastPaint=0
   function frame(ms:number){
     const dt=clamp((ms-prev)*.001,.001,.12)
     prev=ms
@@ -296,7 +301,8 @@ async function startApp(net:Network){
       if(t>=end)updatePlay(false)
       if(s.follow && !active(s.follow,t)){updatePlay(false);notice('End of this trip');detach()}
     }
-    if(dirty||map.dirty||playing||!reduced||Object.keys(map.goal).some(k=>map.view[k as keyof View]!==map.goal[k as keyof View])){
+    if(dirty||map.dirty||playing||(!reduced&&!info.open&&ms-lastPaint>=40)||Object.keys(map.goal).some(k=>map.view[k as keyof View]!==map.goal[k as keyof View])){
+      lastPaint=ms
       map.draw(t,ms*.001,dt,layer)
       if(dirty||Math.floor(t)!==previousTime){readout();previousTime=Math.floor(t);dirty=false}
     }

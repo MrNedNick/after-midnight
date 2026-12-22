@@ -61,8 +61,8 @@ const vertex = `
     float fog = smoothstep(0.65, 2.4, d / max(length(cameraPosition.y) * 1.65, 1300.));
     vec3 col = tone.rgb;
     #ifdef SPARK
-      gl_PointSize = clamp(tone.a*255.*pixel / max(200.,d),1.,36.);
-      paint=vec4(col, (1.-.88*fog)*(1.-.87*lighting));
+      gl_PointSize = clamp(tone.a*255.*pixel / max(520.,d),2.,42.);
+      paint=vec4(col, (1.-.88*fog)*(1.-.87*lighting)*mix(1.,.26,smoothstep(3200.,11500.,d)));
     #else
       float light = clamp(col.b*2.2,0.,1.);
       vec3 day = mix(vec3(.44,.49,.59),vec3(1.,.965,.88),light);
@@ -84,7 +84,7 @@ const fragment = `
   void main() {
     #ifdef SPARK
       float r=length(gl_PointCoord-.5)*2.;
-      float a=pow(max(0.,1.-r),3.) + .3*exp(-r*r*50.);
+      float a=pow(max(0.,1.-r),2.15) + .55*exp(-r*r*18.);
       gl_FragColor=vec4(paint.rgb,paint.a*a);
     #else
       vec3 c=paint.rgb;
@@ -132,7 +132,7 @@ function model(data:City) {
   }
   area([[-26000,-26000,26000,-26000,26000,26000,-26000,26000],[0,1,2,2,3,0]],-2,10,19,37)
   for(const s of data.green) area(s,-1.3,9,31,43)
-  for(const s of data.water) area(s,-.7,7,43,78,255)
+  for(const s of data.water) area(s,-.7,7,49,94,255)
   for(const [kind,p] of data.roads) {
     const bridge=kind===3, main=kind===2
     const w=bridge?7:main?6:3.3, y=bridge?1.6:0
@@ -147,17 +147,17 @@ function model(data:City) {
       for(let d=(bridge?9:rand()*34);d<len;d+=bridge?19:main?29:46) {
         const s=rand()>.5?1:-1, lx=x+dx*d/len+nx*s, lz=z+dz*d/len+nz*s
         const warm=bridge || rand() < .58
-        sparks.add(lx,7,lz,warm?247:92,warm?161:165,warm?82:247,bridge?9:6)
-        sparks.add(lx,7,lz,warm?68:21,warm?42:42,warm?25:78,bridge?45:24)
+        sparks.add(lx,7,lz,warm?247:92,warm?161:165,warm?82:247,bridge?14:10)
+        sparks.add(lx,7,lz,warm?74:26,warm?43:53,warm?20:95,bridge?47:32)
         if(bridge)for(let k=1;k<7;k++)sparks.add(lx+rand()*5,-.4,lz+nz*s*k*.55,116-k*14,71-k*8,40,9)
       }
     }
   }
   for(const [height,p,idx] of data.blocks){
     const h=height*1.22, value=rand(), cool=rand()
-    area([p,idx],h,23+value*30,40+value*34,66+value*42+cool*12)
+    area([p,idx],h,23+value*28,39+value*35,65+value*51+cool*12)
     const close=Math.hypot(p[0],p[1])<2200
-    const lit=.07+.46*rand()**2
+    const lit=.105+.47*rand()**2
     for(let i=0;i<p.length;i+=2){
       const j=(i+2)%p.length, x=p[i],z=p[i+1],u=p[j],v=p[j+1]
       const dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
@@ -171,7 +171,7 @@ function model(data:City) {
         for(let y=4;y<h-2;y+=4.5){
           if(rand()>lit)continue
           const glow=.38+.62*rand(), warm=rand()>.19
-          sparks.add(x+d*dx/len,y,z+d*dz/len,(warm?250:94)*glow,(warm?174:168)*glow,(warm?90:249)*glow,4)
+          sparks.add(x+d*dx/len,y,z+d*dz/len,(warm?250:94)*glow,(warm?174:168)*glow,(warm?90:249)*glow,7)
         }
       }
     }

@@ -1,3 +1,4 @@
+import { tram } from './tram'
 import { Lens, atlas, buildCity, clamp, type City, type View } from './city'
 import { locate, distance, active, type Ride, type Network, type Point, type Journey } from './transit'
 
@@ -22,7 +23,9 @@ export class NightMap {
   fallback:HTMLCanvasElement|null=null
   renderCity:ReturnType<typeof buildCity>|null=null
   ratio=1
-  cityTime=-1
+  slowFrames=0
+  cityReady=false
+  moving=false
   dirty=true
   rail:CanvasRenderingContext2D
   ink:CanvasRenderingContext2D
@@ -90,22 +93,28 @@ export class NightMap {
     if(layer.follow && active(layer.follow,t)){
       const r=layer.follow
       const [x,z]=locate(this.net.shapes[r.shape],distance(this.net,r,t))
-      goal.x=x;goal.z=z
+      if(this.slowFrames<3 || Math.hypot(goal.x-x,goal.z-z)>goal.d*.14){goal.x=x;goal.z=z}
     }
+    if(dt>.085 && this.moving)this.slowFrames++
+    const slow=this.slowFrames>=3
+    let moving=false
     let changed=this.dirty || this.lastLayer!==layer
     this.lastLayer=layer
     for(const key of Object.keys(goal) as (keyof View)[]){
       const diff=goal[key]-view[key]
       if(!diff)continue
-      const factor=layer.reduced || Math.abs(diff)<(key==='d' || key==='x' || key==='z'?.08:.0001)?1:1-Math.exp(-dt*6.2)
+      const factor=slow || layer.reduced || Math.abs(diff)<(key==='d' || key==='x' || key==='z'?.08:.0001)?1:1-Math.exp(-dt*6.2)
       view[key]+=diff*factor
+      moving=true
       changed=true
     }
+    this.moving=moving
     lens.frame(view)
     const light=layer.light?1:clamp((t-14400)/5400,0,1)*.52
-    if(this.renderCity && (changed || Math.abs(light-this.lastLight)>.003 || (!layer.reduced && now-this.cityTime>.12))){
+    if(this.renderCity && (moving || this.dirty || !this.cityReady || Math.abs(light-this.lastLight)>.025)){
       this.renderCity(now,light,this.ratio)
-      this.cityTime=now;this.lastLight=light
+      this.cityReady=true
+      this.lastLight=light
     }
     if(changed){
       const ctx=this.rail
@@ -161,7 +170,7 @@ export class NightMap {
     const mobile=w<740
     const seen:[number,number,number][]=[]
     const inView=(x:number,y:number)=>x>-15&&x<w+15&&y>5&&y<h-15
-    const clear=(x:number,y:number,width:number,margin=35)=>x>width/2+8&&x<w-width/2-8&&y>65&&y<h-95&&
+    const clear=(x:number,y:number,width:number,margin=35)=>x>width/2+8&&x<w-width/2-8&&y>(mobile?75:h*.175)&&y<h*.76&& !(x>w-125 && y>h*.25 && y<h*.7)&&
       (mobile||x>w*.335 || layer.mode==='explore')&&!seen.some(([u,v,r])=>Math.abs(u-x)<r+width/2+12&&Math.abs(v-y)<margin)
     const dot=(x:number,y:number,r:number,c:string,stroke='',line=1)=>{
       ctx.beginPath();ctx.arc(x,y,r,0,tau)
@@ -184,7 +193,7 @@ export class NightMap {
       const [x,y]=this.lens.screen(a,b)
       if(!inView(x,y))continue
       this.hits.push({x,y,name})
-      if(this.view.d<6800)dot(x,y,this.view.d<2500?2.45:1.5,'#18273c','#ffd399',1.25)
+      if(this.view.d<6800)dot(x,y,this.view.d<2600?2.9:1.7,'#18273c','#ffd399',1.25)
     }
     if(layer.line){
       const ids=new Set<string>()
@@ -218,9 +227,11 @@ export class NightMap {
       ctx.beginPath()
       for(let i=0;i<8;i++)ctx.lineTo(...this.lens.screen(...locate(shape,d-i*9)))
       ctx.stroke()
-      glow(x,y,selected?36:20,color)
-      dot(x,y,selected?7:4.7,'#fffde5',color,1.6)
-      if(selected)dot(x,y,13,'',color,2)
+      const detailed=this.view.d<1000
+      glow(x,y,detailed?27:20,color)
+      if(detailed)tram(ctx,this.lens,shape,d,!!r.extra)
+      else dot(x,y,selected?7:4.7,'#fffde5',color,1.6)
+      if(selected&&!detailed)dot(x,y,13,'',color,2)
       this.hits.unshift({x,y,ride:r})
       if(selected)badges.unshift({r,x,y,color})
       else badges.push({r,x,y,color})
@@ -246,14 +257,16 @@ export class NightMap {
       for(const [name,a,b,letter] of Object.values(net.stops)){
         if(name!==hub)continue
         const [x,y]=this.lens.screen(a,b)
-        tag(x,y,letter,'#fffbef','#101928',24,24)
+        const dy=letter==='A'||letter==='B'?28:-28
+        ctx.strokeStyle='white';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+dy);ctx.stroke()
+        tag(x,y+dy,letter,'#fffbef','#101928',24,24)
       }
     }
     ctx.font='800 12px '+font
     const shown=new Set<string>()
     for(const {r,x,y,color} of badges){
       if(shown.size>=(mobile?3:7) || (shown.has(r.line)&&!layer.line) || layer.mode==='hub')continue
-      if(!clear(x,y-24,29,44))continue
+      if(!clear(x,y-24,29,44)|| !mobile&&layer.mode==='home'&&x<w*.45)continue
       tag(x,y-24,r.line,color,'#120f0a',29,20)
       this.hits.unshift({x,y:y-24,ride:r})
       shown.add(r.line)
@@ -265,15 +278,16 @@ export class NightMap {
       const [x,y]=this.lens.screen(...this.stops.get(name)!)
       if(!inView(x,y))continue
       const width=ctx.measureText(name).width
-      if(!clear(x,y+17,width,54))continue
+      if(!clear(x,y+17,width,54)|| !mobile&&layer.mode==='home'&&x<w*.44)continue
       ctx.lineWidth=3;ctx.strokeStyle=layer.light?'#f4fcff':'#09101de0';ctx.strokeText(name,x,y+17)
       ctx.fillStyle=layer.light?'#162438':'#e0e9fa';ctx.fillText(name,x,y+17)
       seen.push([x,y+17,width/2]);this.hits.push({x,y:y+17,name})
     }
+    ctx.font='800 12px '+font
     for(const [i,p] of layer.passengers.entries()){
       const r=p.ride, time=clamp(t,p.departure,p.arrival)
       const [x,y]=this.lens.screen(...locate(net.shapes[r.shape],distance(net,r,time)))
-      tag(x+(i?14:-14),y,i?'B':'A',i?amber:mint,'#101722',23)
+      tag(x+(i?17:-17),y,i?'B':'A',i?amber:mint,'#101722',23)
     }
   }
 }
