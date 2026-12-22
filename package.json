@@ -26,5 +26,13 @@
     "oxlint": "1.99.0",
     "typescript": "5.9.3",
     "vitest": "4.1.12"
+  },
+  "overrides": {
+    "sharp": "0.35.6",
+    "esbuild": "0.28.2",
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    }
   }
 }
