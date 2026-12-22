@@ -167,10 +167,10 @@ export class NightMap {
   }
   markers(t:number,now:number,layer:Layer){
     const {w,h}=this.lens, ctx=this.ink, net=this.net
-    const mobile=w<740
+    const mobile=w<=740
     const seen:[number,number,number][]=[]
     const inView=(x:number,y:number)=>x>-15&&x<w+15&&y>5&&y<h-15
-    const clear=(x:number,y:number,width:number,margin=35)=>x>width/2+8&&x<w-width/2-8&&y>(mobile?75:h*.175)&&y<h*.76&& !(x>w-125 && y>h*.25 && y<h*.7)&&
+    const clear=(x:number,y:number,width:number,margin=35)=>(!mobile || y< h*(this.view.cy+.115)) && x>width/2+8&&x<w-width/2-8&&y>(mobile?75:h*.175)&&y<h*.76&& !(x>w-125 && y>h*.25 && y<h*.7)&&
       (mobile||x>w*.335 || layer.mode==='explore')&&!seen.some(([u,v,r])=>Math.abs(u-x)<r+width/2+12&&Math.abs(v-y)<margin)
     const dot=(x:number,y:number,r:number,c:string,stroke='',line=1)=>{
       ctx.beginPath();ctx.arc(x,y,r,0,tau)
@@ -218,7 +218,13 @@ export class NightMap {
       if(!inView(x,y))continue
       const night=r.kind==='night'
       const color=r.extra?mint:night?orange:r.kind==='metro'?'#be9eff':'#94d4ff'
-      if(!night){dot(x,y,3.3,color,'#233c60');continue}
+      if(!night){
+        const [u,v]=this.lens.screen(...locate(shape,d-32))
+        ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(x,y)
+        ctx.strokeStyle=color+'99';ctx.lineWidth=2;ctx.stroke()
+        dot(x,y,3.3,color,'#233c60')
+        continue
+      }
       const selected=r===layer.follow
       const [u,v]=this.lens.screen(...locate(shape,d-65))
       const trail=ctx.createLinearGradient(x,y,u,v)
@@ -241,7 +247,7 @@ export class NightMap {
     const font='"Manrope Variable", sans-serif'
     ctx.font='800 14px '+font
     const width=ctx.measureText(focus).width+26
-    if(inView(hx,hy) && layer.mode!=='hub' && !layer.follow){
+    if(inView(hx,hy) && !['hub','late','experiment'].includes(layer.mode) && !layer.follow){
       const wave=(now*.46)%1
       glow(hx,hy,37,orange)
       dot(hx,hy,12+wave*31,'','rgba(255,151,72,'+(1-wave)*.8+')',1.5)
@@ -251,6 +257,9 @@ export class NightMap {
       ctx.beginPath();ctx.moveTo(hx,hy-12);ctx.lineTo(hx,hy-38);ctx.stroke()
       tag(hx,hy-45,focus,'#fff9ef','#111722',width,30)
       this.hits.push({x:hx,y:hy-45,name:focus})
+    }
+    if(layer.mode==='experiment'){
+      dot(hx,hy,8,orange,'white',2)
     }
     if(layer.mode==='hub'){
       ctx.font='800 13px '+font
@@ -265,7 +274,7 @@ export class NightMap {
     ctx.font='800 12px '+font
     const shown=new Set<string>()
     for(const {r,x,y,color} of badges){
-      if(shown.size>=(mobile?3:7) || (shown.has(r.line)&&!layer.line) || layer.mode==='hub')continue
+      if((mobile && (layer.mode==='late'||layer.mode==='experiment')) || shown.size>=(mobile?3:7) || (shown.has(r.line)&&!layer.line) || layer.mode==='hub')continue
       if(!clear(x,y-24,29,44)|| !mobile&&layer.mode==='home'&&x<w*.45)continue
       tag(x,y-24,r.line,color,'#120f0a',29,20)
       this.hits.unshift({x,y:y-24,ride:r})

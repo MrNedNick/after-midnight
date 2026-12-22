@@ -43,17 +43,17 @@ async function startApp(net:Network){
   let reduced=getMediaQueryMatch(reducedQuery)
   let playing=!reduced&&!params.has('t'),speed=speeds.find(n=>n===Number(params.get('speed')))||15
   let light=getStoredTheme(themeKey)==='light',flat=params.has('flat')
-  let layer:Layer
+  let layer:Layer,folded=false
   function pose():View{
     const small=mobile(),i=modes.indexOf(s.mode)
     const d=[2350,3800,540,7300,9300,4600,3300][i]
     const north=s.mode==='late'
     if(north){
       const offset=s.place==='Želivského'?[1920,70]:s.place==='Sparta'?[210,-1440]:[-580,-1670]
-      return {x:offset[0],z:offset[1],d:small?15300:9100,cx:small?.43:.668,cy:small?.24:.465,tilt:flat?0:.29,yaw:flat?0:-.18}
+      return {x:offset[0],z:offset[1],d:small?(folded?11500:18200):9100,cx:small?.47:.668,cy:small?(folded?.46:.219):.465,tilt:flat?0:.29,yaw:flat?0:-.18}
     }
-    return {x:0,z:0,d:d*(small?(i===2?1.18:1.28):1),
-      cx:small?.50:.67,cy:small?(i===0?.285:.235):.495,
+    return {x:0,z:0,d:d*(small?(i===2?1.18:i===4?2:1.28):1),
+      cx:small?.50:.67,cy:small?(i===0?.285:folded?.46:.235):.495,
       tilt:flat?0:[.99,.76,.61,.29,.12,.87,.68][i],yaw:flat?0:[-.57,.26,-.33,-.18,0,.68,-.38][i]}
   }
   const map=new NightMap(net,pose())
@@ -78,6 +78,15 @@ async function startApp(net:Network){
   }
   function center(){
     map.goal=pose()
+    if(s.mode==='experiment'){
+      const changed=layer.marks.filter(m=>m.color!=='#fff5d8').map(m=>net.stops[m.id])
+      if(changed.length){
+        const xs=[0,...changed.map(p=>p[1])], zs=[0,...changed.map(p=>p[2])]
+        const x=(Math.min(...xs)+Math.max(...xs))/2, z=(Math.min(...zs)+Math.max(...zs))/2
+        const d=Math.max(6300, (Math.max(...xs)-Math.min(...xs))*innerHeight/innerWidth*(mobile()?2.1:3.1), (Math.max(...zs)-Math.min(...zs))*(mobile()?6:2.9))
+        Object.assign(map.goal,{x,z,d:Math.min(d,23500),cx:mobile()?.47:.66})
+      }
+    }
     if(s.mode==='explore'){
       if(s.stop){
         const [x,z]=map.stops.get(s.stop)!
@@ -94,7 +103,15 @@ async function startApp(net:Network){
     el('hint').hidden=!!query
     el('results').innerHTML=results(net,s,t,names,query)
   }
+  function fold(value:boolean){
+    folded=value
+    document.body.classList.toggle('folded',value)
+    el('unfold').hidden=!value
+    map.goal.cy=pose().cy
+    if(s.mode==='late')map.goal.d=pose().d
+  }
   function display(reset=true){
+    if(reset)fold(false)
     layer={mode:s.mode,rides:net.rides,marks:[],line:s.line,stop:s.stop,follow:s.follow,passengers:[],light,flat,reduced}
     document.body.dataset.mode=s.mode
     el('home').hidden=s.mode!=='home'
@@ -185,12 +202,14 @@ async function startApp(net:Network){
     if(a.extra||a.trial){
       if(a.extra){s.extra=a.extra==='yes';s.trial=s.extra?'91':'95'}
       if(a.trial)s.trial=a.trial
-      t=1770;updatePlay(false);display(false)
+      t=1770;updatePlay(false);display(false);center()
     }
     if(a.line!==undefined||a.clear!==undefined){s.line=a.line??'';s.stop='';s.follow=null;display()}
     if(a.stop)selectStop(a.stop)
     if(a.ride)track(net.rides[Number(a.ride)])
     switch(button.id){
+      case 'fold':fold(true);break
+      case 'unfold':fold(false);break
       case 'story':go('sleep');break
       case 'play':if(t>=end)t=start;updatePlay(!playing);break
       case 'speed':speed=speeds[(speeds.indexOf(speed)+1)%speeds.length];dirty=true;break
@@ -261,13 +280,14 @@ async function startApp(net:Network){
       map.pan(x,y,x+(e.key==='ArrowRight'?-65:e.key==='ArrowLeft'?65:0),y+(e.key==='ArrowUp'?65:e.key==='ArrowDown'?-65:0))
     }
   })
-  window.addEventListener('resize',()=>{map.resize();const {cx,cy}=pose();Object.assign(map.goal,{cx,cy})})
+  window.addEventListener('resize',()=>{if(!mobile())fold(false);map.resize();const {cx,cy}=pose();Object.assign(map.goal,{cx,cy})})
   subscribeMediaQuery(reducedQuery,()=>{reduced=layer.reduced=getMediaQueryMatch(reducedQuery);if(reduced)updatePlay(false)})
   function readout(){
     const time=clock(t)
     el('clock').textContent=time
     el('clock').setAttribute('datetime',time)
     el('speed').textContent=speed+'×'
+    el('speed').setAttribute('aria-label',speed+'× playback speed')
     scrub.value=String(Math.floor(t))
     scrub.setAttribute('aria-valuetext',time)
     scrub.parentElement!.style.setProperty('--progress',((t-start)/(end-start)*100)+'%')
@@ -276,6 +296,9 @@ async function startApp(net:Network){
     el('night-count').textContent=night+' night trams'
     el('other').textContent=day||metro?day+' day · '+metro+' metro':''
     if(el('fleet'))el('fleet').innerHTML=[['Night trams',night],['Day trams',day],['Metro trains',metro]].map(([n,k])=>'<div class="row">'+n+' <strong>'+k+'</strong></div>').join('')
+    if(el('rider-status') && (playing||t!==870)){
+      el('rider-status').textContent=layer.passengers.map((p,i)=>(i?'B':'A')+(t>=p.arrival?' arrived':t>=p.departure?' on line '+p.ride.line:' waits until '+clock(p.departure,true))).join('  ·  ')
+    }
     if(el('pulse')){
       const calls=departures(net,'Lazarská',t)
       const next=calls[0]?.time
@@ -298,6 +321,10 @@ async function startApp(net:Network){
     prev=ms
     if(playing&&!info.open){
       t=Math.min(t+speed*dt,end)
+      if(s.mode==='late'&&previousTime<layer.passengers[1].arrival&&t>=layer.passengers[1].arrival){
+        t=layer.passengers[1].arrival
+        updatePlay(false)
+      }
       if(t>=end)updatePlay(false)
       if(s.follow && !active(s.follow,t)){updatePlay(false);notice('End of this trip');detach()}
     }

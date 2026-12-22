@@ -8,7 +8,7 @@ export const delays=[1,2,5,10,15]
 export const places=['Dejvická','Hradčanská','Sparta','Želivského']
 export type State={mode:Mode,delay:number,place:string,trial:string,extra:boolean,line:string,stop:string,follow:Ride|null}
 const icon=(id:string)=>'<svg aria-hidden="true"><use href="#i-'+id+'"/></svg>'
-const close='<button class="close" aria-label="Return home" data-go="home">'+icon('close')+'</button>'
+const close='<button class="fold" id="fold" aria-controls="panel">Map ↓</button><button class="close" aria-label="Return home" data-go="home">'+icon('close')+'</button>'
 const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const options=(items:string[],current:string)=>items.map(n=>'<option '+(current===n?'selected':'')+'>'+n+'</option>').join('')
 function choice(kind:string,key:string,label:string,selected:boolean){
@@ -20,12 +20,12 @@ function late(net:Network,s:State,l:Layer){
   const compare=[first,second].map(t=>direct(net,net.rides,t,2100))
   const trips=l.passengers=[first,second].map(t=>direct(net,net.rides,t,6300).get(s.place)!)
   const gap=(trips[1].arrival-trips[0].arrival)/60
-  return '<h2 class="compact">One minute late</h2><p>Two riders at Lazarská B. How many stops can each reach directly by 00:35?</p>'+
+  return '<h2 class="compact">One minute late</h2><p>Direct stops from Lazarská B by 00:35</p>'+
     '<div class="choices">'+delays.map(i=>choice('delay',String(i),'+'+i+'m',i===s.delay)).join('')+'</div>'+
-    '<div class="reading">'+compare.map((c,i)=>'<div class="row"><b class="'+(!i?'mint':'num')+'">'+(i?'B':'A')+'</b> '+clock(i?second:first)+' <strong class="'+(!i?'mint':'')+'">'+c.size+' stops</strong></div>').join('')+'</div>'+
+    '<div class="reading riders">'+compare.map((c,i)=>'<div class="row"><b class="num '+(!i?'mint':'')+'">'+(i?'B':'A')+'</b> '+clock(i?second:first)+' <strong class="'+(!i?'mint':'')+'">'+c.size+' stops</strong></div>').join('')+'</div>'+
     '<select aria-label="Compare arrival at" id="place">'+options(places,s.place)+'</select>'+
     '<div class="reading"><div class="row"><b class="mint">A · '+clock(trips[0].arrival,true)+'</b><b>B · '+clock(trips[1].arrival,true)+'</b><strong>'+(gap?'+'+gap+' min':'Same time')+'</strong></div>'+
-    '<span class="dim">Arrival at '+s.place+' · press play to follow both riders.</span></div>'
+    '<span class="dim" id="rider-status">Press play to follow both riders to '+s.place+'.</span></div>'
 }
 
 function experiment(net:Network,s:State,l:Layer){
@@ -36,11 +36,11 @@ function experiment(net:Network,s:State,l:Layer){
   l.marks=[...after.values()].map(({id})=>({id,color:'#fff5d8'}))
   for(const [,{id}] of changes)l.marks.push({id,color:s.extra?'#68e5d6':'#ff5949'})
   const result=changes.length?(s.extra?'Gained ':'Lost ')+changes.slice(0,3).map(([n])=>escape(n)).join(', ')+(changes.length>3?' and '+(changes.length-3)+' more.':'.'):'No change in direct reach for this window.'
-  return '<h2>What if?</h2><p>Change one line. Count direct stops within 30 minutes from Lazarská B at 00:29:30.</p>'+
+  return '<h2>What if?</h2><p>30 minutes from Lazarská B · 00:29:30</p>'+
     '<div class="choices">'+choice('extra','no','Close line',!s.extra)+choice('extra','yes','Add trips',s.extra)+'</div>'+
     '<div class="choices grid">'+lines.map(i=>choice('trial',i,i,s.trial===i)).join('')+'</div>'+
     '<div class="reading"><div class="row">Direct stops <strong>'+before.size+' → '+after.size+'</strong></div>'+result+'</div>'+
-    '<p class="dim">Simulation · '+(s.extra?'Each '+s.trial+' trip repeats 15 minutes later. Mint dots mark gains.':'All '+s.trial+' trips removed. Red dots mark lost stops.')+'</p>'
+    '<p class="dim">Simulation · '+(s.extra?'Extra trips at +15 min. Gains in mint.':'Line '+s.trial+' closed. Lost stops in red.')+'</p>'
 }
 
 export function results(net:Network,s:State,t:number,names:string[],query:string){

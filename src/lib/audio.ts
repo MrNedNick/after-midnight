@@ -4,6 +4,7 @@ export class Ambience {
   private volume?: GainNode
   private timer=0
   private step=0
+  private chord=()=>{}
   on=false
   toggle() {
     if(!this.ctx){
@@ -19,7 +20,7 @@ export class Ambience {
       filter.frequency.value=310
       loop.connect(filter).connect(gain)
       loop.start()
-      const chord=()=>{
+      this.chord=()=>{
         if(!this.on || document.hidden)return
         const base=[146.83,110,130.81,98][this.step++%4]
         for(const mult of [1,1.501,2.002,3,4.49]){
@@ -32,13 +33,13 @@ export class Ambience {
           osc.connect(v).connect(gain);osc.start(t);osc.stop(t+12.1)
         }
       }
-      window.setInterval(chord,6400)
+      window.setInterval(this.chord,6400)
       document.addEventListener('visibilitychange',()=>{if(document.hidden)void ctx.suspend();else if(this.on)void ctx.resume()})
     }
     const ctx=this.ctx
     this.on=!this.on
     clearTimeout(this.timer)
-    if(this.on)void ctx.resume()
+    if(this.on){void ctx.resume();this.chord()}
     else this.timer=window.setTimeout(()=>void ctx.suspend(),850)
     this.volume!.gain.setTargetAtTime(this.on?.62:0,ctx.currentTime,.14)
     return this.on

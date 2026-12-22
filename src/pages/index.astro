@@ -1,6 +1,7 @@
 ---
 import '@fontsource/barlow-condensed/latin-700.css'
-import '@fontsource/barlow-condensed/latin-ext-700.css'
+import headingFont from '@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2?url'
+import bodyFont from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url'
 import '@fontsource-variable/manrope'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '../style.css'
@@ -28,8 +29,9 @@ const icons = {
   <meta name="theme-color" content="#070e19"/>
   <link rel="icon" href={base+'/tram.svg'} type="image/svg+xml"/>
   <link rel="canonical" href="https://mrnednick.github.io/after-midnight/"/>
-  <link rel="preload" href={base+'/data/night.json'} as="fetch" crossorigin="anonymous"/>
-  <link rel="preload" href={base+'/data/prague.json'} as="fetch" crossorigin="anonymous"/>
+  <link rel="preload" href={headingFont} as="font" type="font/woff2" crossorigin="anonymous" fetchpriority="high"/>
+  <link rel="preload" href={bodyFont} as="font" type="font/woff2" crossorigin="anonymous"/>
+  <link rel="preload" href={base+'/data/night.json'} as="fetch" crossorigin="anonymous" fetchpriority="low"/>
   <script is:inline>try{if(localStorage.getItem('prague-light')==='light')document.documentElement.className='light'}catch{}</script>
 </head>
 <body data-mode="home">
@@ -50,7 +52,7 @@ const icons = {
   <main>
     <section id="home">
       <div class="kicker"><i></i> Prague <b>/</b> 22–23 Dec 2026</div>
-      <h1>After<br/>Midnight<span>.</span></h1>
+      <h1>After <br/>Midnight<span>.</span></h1>
       <p>Follow Prague’s nine night tram lines through the hours between the last metro and the first light.</p>
       <div class="actions">
         <button class="primary" data-go="sleep">Start the story <svg><use href="#i-arrow"/></svg></button>
@@ -58,6 +60,7 @@ const icons = {
       </div>
     </section>
     <section id="panel" hidden aria-label="Journey details"></section>
+    <button class="unfold" id="unfold" aria-controls="panel" hidden>Show details ↑</button>
   </main>
   <div id="controls" role="group" aria-label="Map controls">
     <button id="dimension" title="Switch map dimension"><svg><use href="#i-cube"/></svg><span>2D</span></button>
@@ -80,7 +83,7 @@ const icons = {
       <input id="time" type="range" min="-1800" max="19800" value="4656" aria-label="Prague local time"/>
       <div class="times" aria-hidden="true">{Array.from({length:13},(_,i)=><span style={'left:'+i/12*100+'%'}>{clock(start+i*1800,true)}</span>)}</div>
     </div>
-    <button id="speed" title="Cycle playback speed" aria-label="Cycle playback speed">15×</button>
+    <button id="speed" title="Cycle playback speed" aria-label="15× playback speed">15×</button>
   </footer>
   <div id="notice" role="status"></div>
   <dialog id="info" aria-labelledby="info-title">

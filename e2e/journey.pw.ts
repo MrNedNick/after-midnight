@@ -48,6 +48,12 @@ for(const width of [1440,360]){
     await expect(page.locator('html')).toHaveClass('light')
     await next()
     await expect(byId('panel')).toContainText('43 → 34')
+    if(width===360){
+      await click('fold')
+      await expect(byId('panel')).toBeHidden()
+      await click('unfold')
+      await expect(byId('panel')).toBeVisible()
+    }
     await page.getByText('Add trips').click()
     await expect(byId('panel')).toContainText('43 → 49')
     await page.locator('[data-trial="92"]').click()
