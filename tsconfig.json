@@ -1,5 +1,5 @@
 {
   "extends":"astro/tsconfigs/strict",
-  "include":["src/**/*","test/**/*.ts","e2e/**/*.ts"],
+  "include":["src/**/*","test/**/*.ts","e2e/**/*.ts","playwright.config.ts"],
   "compilerOptions":{"types":["astro/client","node"],"noUnusedLocals":true}
 }
